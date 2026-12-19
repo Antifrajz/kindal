@@ -1,29 +1,47 @@
 name: Sync Kindle Highlights
-on: [push, workflow_dispatch]
+
+on:
+  push:
+    branches: [main]
+    paths: ['My Clippings.txt']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Compare first or import new passages
+        type: choice
+        options: [preview, apply]
+        default: preview
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kindle-notion
+  cancel-in-progress: false
+
 jobs:
-  sync-highlights:
+  sync:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
-
-      - name: Sync highlights
-        uses: addnab/docker-run-action@v3
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          image: ghcr.io/arkalim/kindle-to-notion:master
-          run: node /code/dist/main.js
-          options: |
-            -v ${{ github.workspace }}:/code/resources 
-            -e BOOK_DB_ID=${{ vars.BOOK_DB_ID }}
-            -e NOTION_API_KEY=${{ secrets.NOTION_API_KEY }}
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Commit cache changes
-        uses: EndBug/add-and-commit@v7
-        with:
-          message: Commit cache changes
-          add: sync.json
+      - name: Run tests
+        run: python3 -m unittest -v
 
-      - name: Push cache changes
-        uses: ad-m/github-push-action@master
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Reconcile Kindle entries
+        env:
+          BOOK_DB_ID: ${{ vars.BOOK_DB_ID }}
+          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+          SYNC_MODE: ${{ github.event_name == 'push' && 'apply' || inputs.mode }}
+        run: |
+          if [ "$SYNC_MODE" = apply ]; then
+            python3 kindle.py --apply
+          else
+            python3 kindle.py --dry-run
+          fi

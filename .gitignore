@@ -1,0 +1,5 @@
+.kindle-private/
+__pycache__/
+.venv/
+.env
+*.py[cod]
