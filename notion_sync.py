@@ -8,7 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import UUID
 
-from kindle import LOCAL_TIME, book_for, folded
+from kindle import LOCAL_TIME, book_for, folded, review
 
 
 def required(name):
@@ -177,10 +177,12 @@ def sync(api, clips, aliases, apply=False):
             possible = candidates[folded(book.title)]
             same = [r for b, r in possible if b.id == bid and not plain(r["properties"]["Kindle Book ID"])]
             if len(same) != 1:
+                review(entries[0].record, "book title has an ambiguous match in Notion")
                 counts["review"] += len(entries)
                 continue
             matches = same
         if len(matches) > 1 or (not matches and any(passages[e.id] for e in entries)):
+            review(entries[0].record, "duplicate book ID or missing book relation")
             counts["review"] += len(entries)
             continue
         row = matches[0] if matches else None
@@ -198,6 +200,8 @@ def sync(api, clips, aliases, apply=False):
             elif len(hits) == 1 and agrees(hits[0], clip, page_id):
                 counts["skipped"] += 1
             else:
+                review(clip.record, "duplicate ID in Notion" if len(hits) > 1 else
+                       "passage, position, timestamp or book differs in Notion")
                 counts["review"] += 1
         if not apply:
             counts["would import"] += len(pending)

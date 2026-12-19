@@ -1,3 +1,5 @@
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 import subprocess
 import unittest
@@ -61,6 +63,14 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(read_clips(record(""), {})[1]["review"], 1)
         self.assertEqual(read_clips("truncated", {})[1]["review"], 1)
         self.assertEqual(read_clips(record(date="1 April 2021 12:00:00"), {})[1]["older"], 1)
+
+    def test_review_identifies_the_record_without_exposing_text(self):
+        log = StringIO()
+        with redirect_stderr(log):
+            read_clips(record("first secret") + record("second secret"), {})
+        self.assertIn("record 2", log.getvalue())
+        self.assertIn("record 1", log.getvalue())
+        self.assertNotIn("secret", log.getvalue())
 
 
 def notion_props(props):

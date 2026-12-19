@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
 
       - name: Run tests
-        run: python3 -m unittest -v
+        run: python3 -m unittest -vb
 
       - name: Reconcile Kindle entries
         env:

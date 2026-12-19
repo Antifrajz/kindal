@@ -62,8 +62,8 @@ Manual fields in either database are independent of the importer.
 - For local inspection, use `--export .kindle-private/entries.json` after
   creating that ignored directory. The file must be new. Never commit exports,
   migration snapshots or logs with private reading data.
-- Investigate review counts by checking the flagged source records and the
-  Kindle IDs in Notion. A missing source entry never deletes a page. After a
+- When a record needs review, the log gives its number and a reason. Count
+  from 1, including bookmarks. A missing source entry never deletes a page. After a
   timeout, run preview before applying again. Existing IDs allow a partial
   import to resume. If access fails, check the Connections menu of **both**
   databases and confirm that the same integration has access.

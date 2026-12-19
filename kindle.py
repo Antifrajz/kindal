@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 import hashlib
 import json
@@ -59,6 +59,7 @@ class Clip:
     page: str
     location: str
     passage: str
+    record: int = field(default=0, compare=False)
 
     @property
     def id(self):
@@ -112,6 +113,11 @@ def timestamp(value):
                     int(second), tzinfo=LOCAL_TIME)
 
 
+def review(number, reason):
+    # Public workflow logs must never contain text, authors or Notion page IDs.
+    print(f"Review export record {number} — {reason}", file=sys.stderr)
+
+
 def parse(source):
     counts = Counter()
     for number, block in enumerate(re.split(r"(?m)^={10,}[ \t]*\r?$", source.lstrip("\ufeff")), 1):
@@ -119,6 +125,7 @@ def parse(source):
         if not lines:
             continue
         if len(lines) < 2:
+            review(number, "missing Kindle metadata")
             counts["review"] += 1
             continue
         meta = lines[1]
@@ -144,6 +151,7 @@ def parse(source):
                 raise ValueError("no position")
             yield number, (lines[0], tag, when.isoformat(), p, loc, body)
         except ValueError:
+            review(number, "check the entry type, date, position and passage")
             counts["review"] += 1
     yield None, counts
 
@@ -166,6 +174,7 @@ def read_clips(source, aliases, original=""):
         try:
             clip = Clip(book_for(header, aliases), *fields)
         except ValueError:
+            review(number, "missing title")
             counts["review"] += 1
             continue
         old = historical.get(clip.id)
@@ -177,6 +186,7 @@ def read_clips(source, aliases, original=""):
                 clip = old
                 counts["recovered"] += 1
             else:
+                review(number, "different passage or location in original export")
                 conflicts.add(clip.id)
                 continue
         if not old and owners.get((clip.timestamp, clip.kind, clip.passage, clip.position)):
@@ -187,9 +197,10 @@ def read_clips(source, aliases, original=""):
             if clip == clips[clip.id]:
                 counts["duplicates"] += 1
             else:
+                review(number, f"conflicts with record {clips[clip.id].record} at the same timestamp")
                 conflicts.add(clip.id)
             continue
-        clips[clip.id] = clip
+        clips[clip.id] = replace(clip, record=number)
     for k in conflicts:
         clips.pop(k, None)
     counts["review"] += len(conflicts)
